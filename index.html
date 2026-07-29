@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kenshin Compressor — 圧縮の剣</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0c0b0d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kenshin">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0c0b0d;
+    --ink-2:#151217;
+    --paper:#e9ddc4;
+    --paper-dim:#c9bd9f;
+    --crimson:#b3261e;
+    --crimson-bright:#e8483c;
+    --gold:#c9a35f;
+    --line:rgba(201,163,95,0.22);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(179,38,30,0.16), transparent 45%),
+      radial-gradient(ellipse at 90% 110%, rgba(179,38,30,0.10), transparent 50%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+  /* texture: faint diagonal grain lines like brushed paper */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image: repeating-linear-gradient(115deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  .wrap{max-width:920px; margin:0 auto; padding:0 24px; position:relative; z-index:1;}
+
+  /* ---------- HERO ---------- */
+  header{padding:64px 0 40px; text-align:center; position:relative;}
+  .brand-mark{
+    display:flex; align-items:center; justify-content:center; gap:14px;
+    margin-bottom:28px;
+  }
+  .brand-mark .bar{width:34px; height:2px; background:linear-gradient(90deg, transparent, var(--gold));}
+  .brand-mark .bar.right{background:linear-gradient(90deg, var(--gold), transparent);}
+  .brand-mark span{
+    font-family:'JetBrains Mono', monospace;
+    letter-spacing:0.35em;
+    font-size:11px;
+    color:var(--gold);
+    text-transform:uppercase;
+  }
+
+  .kanji-hero{
+    font-family:'Shippori Mincho', serif;
+    font-weight:800;
+    font-size:clamp(56px, 13vw, 108px);
+    line-height:1;
+    color:var(--paper);
+    letter-spacing:0.02em;
+    position:relative;
+    display:inline-block;
+  }
+  .kanji-hero .stroke{
+    position:relative;
+    display:inline-block;
+  }
+  .kanji-hero .stroke::after{
+    content:"";
+    position:absolute;
+    left:-6%; right:-6%; top:38%;
+    height:6px;
+    background:linear-gradient(90deg, transparent, var(--crimson) 12%, var(--crimson-bright) 50%, var(--crimson) 88%, transparent);
+    transform:rotate(-2deg) scaleX(0);
+    transform-origin:left center;
+    animation:slash 1.1s cubic-bezier(.7,0,.2,1) 0.35s forwards;
+    box-shadow:0 0 18px 2px rgba(232,72,60,0.55);
+  }
+  @keyframes slash{ to{ transform:rotate(-2deg) scaleX(1); } }
+
+  h1.title{
+    font-family:'Shippori Mincho', serif;
+    font-weight:700;
+    font-size:clamp(26px, 4.4vw, 40px);
+    margin-top:22px;
+    letter-spacing:0.03em;
+    color:var(--paper);
+  }
+  h1.title em{ font-style:normal; color:var(--crimson-bright); }
+
+  .tagline{
+    margin-top:14px;
+    color:var(--paper-dim);
+    font-size:15px;
+    letter-spacing:0.02em;
+    max-width:480px;
+    margin-left:auto; margin-right:auto;
+  }
+  .tagline b{ color:var(--gold); font-weight:700; }
+
+  .install-btn{
+    margin-top:22px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:12.5px;
+    letter-spacing:0.04em;
+    background:transparent;
+    color:var(--gold);
+    border:1px solid var(--gold);
+    padding:10px 20px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:all .2s ease;
+  }
+  .install-btn:hover{ background:var(--gold); color:var(--ink); }
+
+  /* ---------- DROPZONE (scroll / dojo mat) ---------- */
+  .dojo{
+    margin:44px 0 20px;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.005));
+    border-radius:4px;
+    padding:52px 24px;
+    text-align:center;
+    position:relative;
+    cursor:pointer;
+    transition:border-color .25s ease, background .25s ease;
+  }
+  .dojo::before, .dojo::after{
+    content:"";
+    position:absolute; width:20px; height:20px;
+    border-color:var(--gold);
+    opacity:0.6;
+  }
+  .dojo::before{ top:10px; left:10px; border-top:2px solid; border-left:2px solid; }
+  .dojo::after{ bottom:10px; right:10px; border-bottom:2px solid; border-right:2px solid; }
+  .dojo.drag{
+    border-color:var(--crimson-bright);
+    background:rgba(179,38,30,0.07);
+  }
+  .dojo .icon{
+    font-size:34px;
+    margin-bottom:14px;
+    display:inline-block;
+    filter:grayscale(0.2);
+  }
+  .dojo .dz-title{
+    font-family:'Shippori Mincho', serif;
+    font-size:19px;
+    color:var(--paper);
+    font-weight:700;
+  }
+  .dojo .dz-sub{
+    margin-top:8px;
+    font-size:13px;
+    color:var(--paper-dim);
+    font-family:'JetBrains Mono', monospace;
+  }
+  .dojo input{display:none;}
+
+  .settings-row{
+    display:flex; align-items:center; justify-content:center; gap:18px;
+    margin:18px 0 6px;
+    flex-wrap:wrap;
+  }
+  .settings-row label{
+    font-size:12px; color:var(--paper-dim);
+    font-family:'JetBrains Mono', monospace;
+    letter-spacing:0.05em;
+  }
+  .settings-row input[type=number]{
+    width:74px;
+    background:var(--ink-2);
+    border:1px solid var(--line);
+    color:var(--gold);
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    padding:6px 8px;
+    border-radius:3px;
+    text-align:center;
+  }
+  .settings-row input[type=number]:focus{ outline:1px solid var(--crimson-bright); }
+
+  /* ---------- FILE LIST ---------- */
+  #list{ margin:30px 0 60px; display:flex; flex-direction:column; gap:16px; }
+
+  .card{
+    position:relative;
+    border:1px solid var(--line);
+    background:var(--ink-2);
+    border-radius:4px;
+    overflow:hidden;
+    padding:18px 20px;
+    display:grid;
+    grid-template-columns:56px 1fr auto;
+    gap:16px;
+    align-items:center;
+    animation:rise .4s ease both;
+  }
+  @keyframes rise{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+
+  .card .thumb{
+    width:56px; height:56px;
+    border-radius:3px;
+    background-size:cover;
+    background-position:center;
+    border:1px solid var(--line);
+    flex-shrink:0;
+  }
+
+  .card .meta{ min-width:0; }
+  .card .fname{
+    font-size:14px; font-weight:700; color:var(--paper);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    margin-bottom:6px;
+  }
+  .card .sizes{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color:var(--paper-dim);
+    display:flex; align-items:center; gap:8px;
+  }
+  .card .sizes .before{ color:var(--paper-dim); }
+  .card .sizes .arrow{ color:var(--gold); }
+  .card .sizes .after{ color:var(--crimson-bright); font-weight:700; }
+  .card .sizes .after.ok{ color:#7fd18a; }
+
+  .track{
+    margin-top:9px;
+    height:3px;
+    width:100%;
+    background:rgba(255,255,255,0.06);
+    border-radius:2px;
+    overflow:hidden;
+    position:relative;
+  }
+  .track .fill{
+    position:absolute; left:0; top:0; bottom:0; width:0%;
+    background:linear-gradient(90deg, var(--crimson), var(--crimson-bright));
+    box-shadow:0 0 8px rgba(232,72,60,0.6);
+    transition:width .25s ease;
+  }
+  .track .blade{
+    position:absolute; top:-6px; bottom:-6px; width:2px;
+    background:var(--gold);
+    box-shadow:0 0 10px 1px var(--gold);
+    left:0%;
+    transition:left .25s ease;
+    opacity:0;
+  }
+  .track.active .blade{ opacity:1; }
+
+  .card .action{ display:flex; align-items:center; gap:10px; }
+  .status-tag{
+    font-family:'JetBrains Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.06em;
+    padding:4px 9px;
+    border-radius:2px;
+    border:1px solid var(--line);
+    color:var(--paper-dim);
+    text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .status-tag.done{ color:#7fd18a; border-color:rgba(127,209,138,0.35); }
+  .status-tag.working{ color:var(--gold); border-color:rgba(201,163,95,0.4); }
+  .status-tag.fail{ color:var(--crimson-bright); border-color:rgba(232,72,60,0.4); }
+
+  .dl-btn{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    background:transparent;
+    color:var(--paper);
+    border:1px solid var(--gold);
+    padding:7px 13px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:all .2s ease;
+    white-space:nowrap;
+    opacity:0;
+    pointer-events:none;
+  }
+  .dl-btn.show{ opacity:1; pointer-events:auto; }
+  .dl-btn:hover{ background:var(--gold); color:var(--ink); }
+
+  /* ---------- BULK ACTIONS ---------- */
+  .bulk-row{
+    display:flex; justify-content:center; gap:14px; margin-top:8px;
+    opacity:0; max-height:0; overflow:hidden; transition:opacity .3s ease;
+  }
+  .bulk-row.show{ opacity:1; max-height:80px; margin-bottom:10px;}
+  .bulk-btn{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px; letter-spacing:0.04em;
+    background:var(--crimson);
+    color:var(--paper);
+    border:1px solid var(--crimson-bright);
+    padding:10px 22px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:transform .15s ease, background .2s ease;
+  }
+  .bulk-btn:hover{ background:var(--crimson-bright); transform:translateY(-1px); }
+  .bulk-btn.ghost{
+    background:transparent; color:var(--paper-dim); border-color:var(--line);
+  }
+  .bulk-btn.ghost:hover{ color:var(--paper); border-color:var(--gold); background:rgba(201,163,95,0.06);}
+
+  footer{
+    text-align:center;
+    padding:30px 0 50px;
+    color:var(--paper-dim);
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.08em;
+    border-top:1px solid var(--line);
+  }
+  footer b{ color:var(--gold); }
+
+  @media(max-width:520px){
+    .card{ grid-template-columns:44px 1fr; }
+    .card .action{ grid-column:1 / -1; justify-content:space-between; margin-top:8px; }
+    .thumb{width:44px; height:44px;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="brand-mark">
+      <span class="bar"></span>
+      <span>KENSHIN COMPRESSOR</span>
+      <span class="bar right"></span>
+    </div>
+    <div class="kanji-hero"><span class="stroke">圧縮</span></div>
+    <h1 class="title">Kecilkan gambar, <em>satu tebasan.</em></h1>
+    <button id="installBtn" class="install-btn" hidden>⚔ Pasang sebagai App</button>
+    <p class="tagline">Mampatkan sebarang gambar ke bawah <b>200KB</b> terus dalam pelayar anda — tiada server, tiada muat naik. Setiap fail ditebas oleh pedang Kenshin sehingga ringan &amp; tajam.</p>
+  </header>
+
+  <div class="dojo" id="dojo">
+    <div class="icon">⚔️</div>
+    <div class="dz-title">Seret gambar ke sini, atau ketuk untuk pilih</div>
+    <div class="dz-sub">JPG · PNG · WEBP — boleh banyak fail sekaligus</div>
+    <input type="file" id="fileInput" accept="image/*" multiple>
+  </div>
+
+  <div class="settings-row">
+    <label for="targetKb">SASARAN MAKSIMUM (KB)</label>
+    <input type="number" id="targetKb" value="200" min="10" max="5000">
+  </div>
+
+  <div class="bulk-row" id="bulkRow">
+    <button class="bulk-btn" id="downloadAllBtn">⚔ Muat Turun Semua (.zip)</button>
+    <button class="bulk-btn ghost" id="clearBtn">Kosongkan Senarai</button>
+  </div>
+
+  <div id="list"></div>
+
+  <footer>
+    KENSHIN COMPRESSOR &nbsp;·&nbsp; diproses sepenuhnya di peranti anda &nbsp;·&nbsp; <b>絶対に他人に渡さない</b> — tiada gambar dihantar ke mana-mana server
+  </footer>
+</div>
+
+<script>
+(function(){
+  const dojo = document.getElementById('dojo');
+  const fileInput = document.getElementById('fileInput');
+  const list = document.getElementById('list');
+  const targetKbInput = document.getElementById('targetKb');
+  const bulkRow = document.getElementById('bulkRow');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const clearBtn = document.getElementById('clearBtn');
+
+  let processed = []; // { name, blob, url }
+
+  dojo.addEventListener('click', () => fileInput.click());
+  ['dragenter','dragover'].forEach(ev => dojo.addEventListener(ev, e => {
+    e.preventDefault(); dojo.classList.add('drag');
+  }));
+  ['dragleave','drop'].forEach(ev => dojo.addEventListener(ev, e => {
+    e.preventDefault(); dojo.classList.remove('drag');
+  }));
+  dojo.addEventListener('drop', e => {
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+    if(files.length) handleFiles(files);
+  });
+  fileInput.addEventListener('change', e => {
+    const files = Array.from(e.target.files);
+    if(files.length) handleFiles(files);
+    fileInput.value = '';
+  });
+
+  function bytesToStr(b){
+    if(b >= 1024*1024) return (b/(1024*1024)).toFixed(2) + ' MB';
+    return (b/1024).toFixed(1) + ' KB';
+  }
+
+  function handleFiles(files){
+    files.forEach(file => {
+      const id = 'card_' + Math.random().toString(36).slice(2, 10);
+      const card = buildCard(id, file);
+      list.appendChild(card);
+      compressFile(file, id);
+    });
+    bulkRow.classList.add('show');
+  }
+
+  function buildCard(id, file){
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = id;
+    const url = URL.createObjectURL(file);
+    card.innerHTML = `
+      <div class="thumb" style="background-image:url('${url}')"></div>
+      <div class="meta">
+        <div class="fname">${escapeHtml(file.name)}</div>
+        <div class="sizes">
+          <span class="before">${bytesToStr(file.size)}</span>
+          <span class="arrow">→</span>
+          <span class="after" data-role="after">…</span>
+        </div>
+        <div class="track" data-role="track"><div class="fill" data-role="fill"></div><div class="blade" data-role="blade"></div></div>
+      </div>
+      <div class="action">
+        <span class="status-tag working" data-role="status">MENEBAS…</span>
+        <button class="dl-btn" data-role="dl">Muat Turun</button>
+      </div>
+    `;
+    return card;
+  }
+
+  function escapeHtml(s){
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function setProgress(card, pct){
+    const fill = card.querySelector('[data-role="fill"]');
+    const blade = card.querySelector('[data-role="blade"]');
+    const track = card.querySelector('[data-role="track"]');
+    track.classList.add('active');
+    fill.style.width = pct + '%';
+    blade.style.left = pct + '%';
+  }
+
+  async function compressFile(file, id){
+    const card = document.getElementById(id);
+    const targetBytes = Math.max(10, parseInt(targetKbInput.value || '200', 10)) * 1024;
+    const statusTag = card.querySelector('[data-role="status"]');
+    const afterEl = card.querySelector('[data-role="after"]');
+    const dlBtn = card.querySelector('[data-role="dl"]');
+
+    try{
+      const img = await loadImage(file);
+
+      // If already under target and not huge dimensionally, just use original
+      if(file.size <= targetBytes){
+        finalize(file, file.size);
+        return;
+      }
+
+      let quality = 0.92;
+      let scale = 1;
+      let blob = null;
+      let attempts = 0;
+      const maxAttempts = 14;
+
+      // iterative reduce: first tighten quality, then scale down dimensions if still too big
+      while(attempts < maxAttempts){
+        attempts++;
+        const pct = Math.min(96, Math.round((attempts/maxAttempts)*100));
+        setProgress(card, pct);
+
+        const canvas = document.createElement('canvas');
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const mime = (file.type === 'image/png' && quality > 0.85 && attempts < 3) ? 'image/png' : 'image/jpeg';
+        blob = await new Promise(res => canvas.toBlob(res, mime, quality));
+
+        if(!blob){ break; }
+        if(blob.size <= targetBytes){ break; }
+
+        if(quality > 0.4){
+          quality -= 0.08;
+        } else {
+          scale *= 0.85;
+          quality = 0.6;
+        }
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      setProgress(card, 100);
+
+      if(blob && blob.size <= targetBytes){
+        finalize(blob, blob.size, file.name);
+      } else if(blob){
+        finalize(blob, blob.size, file.name, true);
+      } else {
+        throw new Error('Gagal memproses');
+      }
+    } catch(err){
+      statusTag.textContent = 'GAGAL';
+      statusTag.className = 'status-tag fail';
+      afterEl.textContent = '—';
+    }
+
+    function finalize(fileOrBlob, size, originalName, overTarget){
+      const url = URL.createObjectURL(fileOrBlob);
+      afterEl.textContent = bytesToStr(size);
+      afterEl.classList.add(overTarget ? '' : 'ok');
+      statusTag.textContent = overTarget ? 'HAMPIR (LIHAT SAIZ)' : 'BERSIH';
+      statusTag.className = 'status-tag ' + (overTarget ? 'working' : 'done');
+      dlBtn.classList.add('show');
+
+      const outName = nameWithSuffix(originalName || file.name);
+      dlBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = url; a.download = outName;
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+
+      processed.push({ name: outName, blob: fileOrBlob, url });
+    }
+  }
+
+  function nameWithSuffix(name){
+    const dot = name.lastIndexOf('.');
+    const base = dot > -1 ? name.slice(0, dot) : name;
+    const ext = dot > -1 ? name.slice(dot) : '.jpg';
+    const cleanExt = /\.(jpe?g|png|webp)$/i.test(ext) ? ext : '.jpg';
+    return base + '-kenshin' + cleanExt;
+  }
+
+  function loadImage(file){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  downloadAllBtn.addEventListener('click', () => {
+    // sequential download (no zip lib available offline) — trigger each file
+    processed.forEach((p, i) => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = p.url; a.download = p.name;
+        document.body.appendChild(a); a.click(); a.remove();
+      }, i * 350);
+    });
+  });
+
+  clearBtn.addEventListener('click', () => {
+    list.innerHTML = '';
+    processed = [];
+    bulkRow.classList.remove('show');
+  });
+
+  // ---------- PWA: install prompt ----------
+  const installBtn = document.getElementById('installBtn');
+  let deferredPrompt = null;
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.hidden = false;
+  });
+
+  installBtn.addEventListener('click', async () => {
+    if(!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.hidden = true;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    installBtn.hidden = true;
+  });
+
+  // ---------- PWA: register service worker ----------
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
